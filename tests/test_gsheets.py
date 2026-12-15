@@ -133,8 +133,9 @@ class TestFetchEvents:
     def _make_mock_service(self, rows: list[list]):
         """Build a mock Sheets API service returning the given rows."""
         mock_service = MagicMock()
-        mock_service.spreadsheets().values().get().execute.return_value = {
-            "values": rows
+        grid = [{"values": [{"formattedValue": cell} for cell in row]} for row in rows]
+        mock_service.spreadsheets.return_value.get.return_value.execute.return_value = {
+            "sheets": [{"data": [{"rowData": grid}]}]
         }
         return mock_service
 
@@ -167,6 +168,11 @@ class TestFetchEvents:
             mock_config.SERVICE_ACCOUNT_PATH = "fake-path"
             from mcp_server.clients import gsheets
             result = gsheets.fetch_events.__wrapped__("2025")
+            mock_get.return_value.spreadsheets().get.assert_called_once_with(
+                spreadsheetId="fake-spreadsheet-id",
+                ranges=["2025 Event Calendar"],
+                includeGridData=True,
+            )
         assert result[0]["name"] == "Wassia Podcast"
 
     def test_fetch_events_raises_if_spreadsheet_id_missing(self):
